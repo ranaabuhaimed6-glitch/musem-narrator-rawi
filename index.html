@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>راوي – الراوي الذكي للمتاحف</title>
+  <link rel ="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;900&family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            green: { DEFAULT: '#006C35', light: '#00853E', dark: '#004d26', muted: '#E8F4ED' },
+            gold:  { DEFAULT: '#C5A059', light: '#D4B97A', dark: '#9E7D3E', muted: '#FBF5E8' },
+            clay:  { DEFAULT: '#8D6E63', light: '#A68477', dark: '#6D5047', muted: '#F4EEEC' },
+          },
+          fontFamily: {
+            cairo:   ['Cairo',   'sans-serif'],
+            tajawal: ['Tajawal', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>  
+  <script src="ai-logic.js" defer></script>
+
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+/* ══════════════════════════════════════
+   ICONS
+══════════════════════════════════════ */
+const Icon = ({ name, size = 20, className = '' }) => {
+  const d = {
+    user:     <><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>,
+    building: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 22V12h6v10M3 9h18"/></>,
+    sparkles: <><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4M19 17v4M3 5h4M17 19h4"/></>,
+    volume:   <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></>,
+    volOff:   <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></>,
+    chat:     <path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/>,
+    plus:     <path d="M5 12h14M12 5v14"/>,
+    edit:     <><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></>,
+    trash:    <><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>,
+    close:    <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
+    arrow:    <><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></>,
+    map:      <><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></>,
+    book:     <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></>,
+    send:     <><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>,
+    check:    <polyline points="20 6 9 17 4 12"/>,
+    warning:  <><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></>,
+    loader:   <><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></>,
+    music:    <><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></>,
+  };
+  const sw = name === 'check' ? '2.5' : '1.8';
+  return (
+    <span className={`inline-flex items-center justify-center ${className}`}>
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
+        className={name === 'loader' ? 'spin-icon' : ''}>
+        {d[name]}
+      </svg>
+    </span>
+  );
+};
+
+/* ── helpers ── */
+const SaduDivider = () => <div className="sadu-divider" />;
+const LoadingDots = () => (
+  <span className="inline-flex items-center">
+    <span className="dot" /><span className="dot" /><span className="dot" />
+  </span>
+);
+
+function useTypingEffect(text, speed = 18, active = false) {
+  const [displayed, setDisplayed] = useState('');
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!active || !text) return;
+    setDisplayed(''); setDone(false);
+    let i = 0;
+    const iv = setInterval(() => {
+      i++; setDisplayed(text.slice(0, i));
+      if (i >= text.length) { clearInterval(iv); setDone(true); }
+    }, speed);
+    return () => clearInterval(iv);
+  }, [text, active]);
+  return { displayed, done };
+}
+
+function ErrorToast({ msg, onClose }) {
+  useEffect(() => { const t = setTimeout(onClose, 6000); return () => clearTimeout(t); }, []);
+  return (
+    <div className="fixed bottom-6 right-4 left-4 sm:left-auto sm:w-96 z-[200] bg-red-600 text-white rounded-2xl p-4 shadow-2xl fade-up flex items-start gap-3">
+      <Icon name="warning" size={18} className="mt-0.5 shrink-0" />
+      <p className="font-tajawal text-sm leading-relaxed flex-1">{msg}</p>
+      <button onClick={onClose} className="shrink-0 opacity-70 hover:opacity-100">
+        <Icon name="close" size={15} />
+      </button>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════
+   STATIC DATA
+══════════════════════════════════════ */
+const MUSEUMS = [
+  { id: 1, name: 'متحف الملك عبدالعزيز التاريخي', city: 'الرياض' },
+  { id: 2, name: 'متحف العلا',                      city: 'العلا' },
+  { id: 3, name: 'المتحف الوطني السعودي',            city: 'الرياض' },
+  { id: 4, name: 'متحف قصر إبراهيم',                city: 'الأحساء' },
+];
+const INTERESTS = ['الفن الإسلامي','الآثار النبطية','الحضارات القديمة','الفنون التشكيلية','العمارة التقليدية','التاريخ الحديث','الأسلحة التاريخية','العملات القديمة','الخزف والفخار','المخطوطات'];
+const INITIAL_ARTIFACTS = [
+  { id:1, name:'مسلة العُلا النبطية',   era:'القرن الأول الميلادي',    hall:'قاعة الحضارات القديمة', category:'آثار نبطية',     description:'مسلة حجرية نادرة تعود إلى الحضارة النبطية، محفورة بنقوش تروي قصة تجارة البخور' },
+  { id:2, name:'سيف الملك عبدالعزيز',  era:'1902م',                    hall:'قاعة التوحيد',          category:'أسلحة تاريخية', description:'السيف الذي حمله المؤسس في معركة الرياض الشهيرة، مرصّع بالذهب والأحجار الكريمة' },
+  { id:3, name:'مخطوطة القرآن الكريم', era:'القرن الثالث عشر الهجري', hall:'قاعة المخطوطات',        category:'مخطوطات',        description:'مخطوطة نفيسة مكتوبة بخط الثلث، بزخارف ذهبية على رق الغزال' },
+  { id:4, name:'إناء الفخار الحجازي',  era:'العصر العثماني',           hall:'قاعة الحرفيات',         category:'خزف وفخار',      description:'وعاء فخاري يعكس مدرسة الفخار الحجازية بزخارفها الهندسية المميزة' },
+];
+
+
+/* ══════════════════════════════════════
+   TOP NAV 
+══════════════════════════════════════ */
+function TopNav({ view, onBack }) {
+  return (
+    <header className="fixed top-0 right-0 left-0 z-50 bg-white/90 backdrop-blur-md border-b border-gray-100 shadow-sm">
+      <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <img src="rawiilogo.PNG" alt="راوي" className="h-10 w-auto object-contain" />
+          <span className="text-xs text-gray-400 font-tajawal hidden sm:block">الراوي الذكي للمتاحف</span>
+        </div>
+        {view !== 'landing' && (
+          <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-green-DEFAULT transition-colors font-cairo">
+            <Icon name="arrow" size={16} /><span className="hidden sm:inline">العودة</span>
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+/* ══════════════════════════════════════
+   LANDING PAGE
+══════════════════════════════════════ */
+function LandingPage({ onSelect }) {
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-white to-gray-50 pt-24 pb-12 relative overflow-hidden">
+      <div className="orb absolute top-20 -right-24 w-64 h-64 bg-green-muted" style={{ animationDelay: '0s' }} />
+      <div className="orb absolute bottom-20 -left-24 w-48 h-48 bg-gold-muted" style={{ animationDelay: '2s' }} />
+      <div className="relative z-10 max-w-4xl mx-auto px-4 text-center">
+        <div className="fade-up flex justify-center mb-8">
+        <img src="rawiilogo.PNG" alt="راوي" className="h-48 w-auto object-contain drop-shadow-xl" />
+    </div>
+        <p className="fade-up delay-200 font-tajawal text-xl text-gray-500 mb-2">الراوي الذكي للمتاحف</p>
+        <p className="fade-up delay-300 font-tajawal text-base text-gray-400 max-w-lg mx-auto mb-12 leading-relaxed">
+          اكتشف التاريخ بطريقة مختلفة — قصص حية مُولَّدة بالذكاء الاصطناعي، مسارات مخصصة
+        </p>
+        <SaduDivider />
+        <div className="mt-12 flex flex-col sm:flex-row gap-6 justify-center items-stretch">
+          <div className="role-card fade-up delay-300 flex-1 max-w-sm bg-white rounded-3xl p-8 shadow-lg relative overflow-hidden group" onClick={() => onSelect('visitor')}>
+            <div className="sadu-bg" />
+            <div className="relative z-10">
+              <div className="w-16 h-16 rounded-2xl bg-green-muted flex items-center justify-center mb-6 mx-auto group-hover:bg-green-DEFAULT transition-colors duration-300">
+                <Icon name="user" size={28} className="text-green-DEFAULT group-hover:text-white transition-colors duration-300" />
+              </div>
+              <h2 className="font-cairo font-bold text-2xl text-gray-900 mb-3">زائر</h2>
+              <p className="font-tajawal text-gray-500 text-sm leading-relaxed mb-6">استكشف المتاحف بمسار  شخصي</p>
+              <div className="btn-primary text-white font-cairo font-semibold text-sm py-3 px-6 rounded-xl inline-block">ابدأ رحلتك ←</div>
+            </div>
+          </div>
+          <div className="role-card fade-up delay-400 flex-1 max-w-sm bg-white rounded-3xl p-8 shadow-lg relative overflow-hidden group" onClick={() => onSelect('owner')}>
+            <div className="sadu-bg" />
+            <div className="relative z-10">
+              <div className="w-16 h-16 rounded-2xl bg-gold-muted flex items-center justify-center mb-6 mx-auto group-hover:bg-gold-DEFAULT transition-colors duration-300">
+                <Icon name="building" size={28} className="text-gold-DEFAULT group-hover:text-white transition-colors duration-300" />
+              </div>
+              <h2 className="font-cairo font-bold text-2xl text-gray-900 mb-3">صاحب متحف</h2>
+              <p className="font-tajawal text-gray-500 text-sm leading-relaxed mb-6">أدِر مجموعتك وولِّد روايات تاريخية إبداعية بالذكاء الاصطناعي</p>
+              <div className="bg-gradient-to-r from-gold-dark to-gold-DEFAULT text-white font-cairo font-semibold text-sm py-3 px-6 rounded-xl inline-block hover:shadow-lg transition-shadow">لوحة التحكم ←</div>
+            </div>
+          </div>
+        </div>
+        <p className="fade-up delay-500 font-tajawal text-xs text-gray-300 mt-16">تجربة متحفية من الجيل القادم</p>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════
+   VISITOR FLOW
+══════════════════════════════════════ */
+function VisitorFlow() {
+  const [step, setStep]           = useState('select');
+  const [museum, setMuseum]       = useState('');
+  const [selTags, setSelTags]     = useState([]);
+  const [custom, setCustom]       = useState('');
+  const [artifacts, setArtifacts] = useState([]);
+  const [chatOpen, setChatOpen]   = useState(null);
+  const [chatMsg, setChatMsg]     = useState('');
+  const [chatHist, setChatHist]   = useState([]);
+  const [chatLoad, setChatLoad]   = useState(false);
+  const [error, setError]         = useState('');
+
+
+  const toggleTag = t => setSelTags(p => p.includes(t) ? p.filter(x => x !== t) : [...p, t]);
+
+  /* ── AI Path Generator ── */
+  const generatePath = async () => {
+    if (!museum) return;
+    setStep('loading'); setError('');
+    try {
+      const museumName    = MUSEUMS.find(m => m.id === museum)?.name || '';
+      const interestsList = [...selTags, ...(custom ? [custom] : [])].join('، ') || 'التاريخ العام';
+      const artifactsList = INITIAL_ARTIFACTS.map(a =>
+        `id:${a.id} | ${a.name} (${a.category}) | ${a.era} | ${a.hall} | ${a.description}`
+      ).join('\n');
+
+      const prompt =
+`أنت راوي، مرشد متحفي ذكي متخصص في التاريخ العربي والإسلامي.
+المتحف: ${museumName}
+اهتمامات الزائر: ${interestsList}
+القطع المتاحة:
+${artifactsList}
+اختر أفضل 3-4 قطع تناسب الزائر، واكتب لكل قطعة رواية أدبية حية (فقرتان) تنقله عبر الزمن.
+أجب بـ JSON فقط بلا نص إضافي:
+{"path":[{"id":<رقم>,"narrative":"<الرواية>"}]}`;
+
+      const raw    = await callnuha([{ role: 'user', content: prompt }], '', 1600);
+      const match  = raw.match(/\{[\s\S]*\}/);
+      if (!match) {console.error("JSON: الرد المستلم ليس", raw);
+       throw new Error('تنسيق الاستجابة غير صحيح، أعد المحاولة.');}
+      let parsed;
+       try { parsed = JSON.parse(match[0]);
+       } catch (e) {
+        throw new Error('فشل في تحليل بيانات المسار');}
+
+      const enriched = (parsed.path || []).map(item => {
+        const base = INITIAL_ARTIFACTS.find(a => a.id === Number(item.id));
+        return base ? { ...base, narrative: item.narrative } : null;
+      }).filter(Boolean);
+
+      if (!enriched.length) throw new Error('لم يُولَّد أي مسار. أعد المحاولة.');
+      setArtifacts(enriched);
+      setStep('narrative');
+    } catch (e) {
+      setError(e.message);
+      setStep('interests');
+    }
+  };
+
+  /* ── AI Chat ── */
+  const sendChat = async () => {
+    if (!chatMsg.trim() || chatLoad) return;
+    const q   = chatMsg.trim();
+    const art = artifacts.find(a => a.id === chatOpen);
+    setChatHist(p => [...p, { role: 'user', text: q }]);
+    setChatMsg(''); setChatLoad(true);
+    try {
+      const sys  = `أنت راوي، خبير تاريخي. القطعة: "${art?.name}" (${art?.category}، ${art?.era}). الوصف: ${art?.description}. الرواية: ${art?.narrative || ''}. أجب بإيجاز وبأسلوب راقٍ.`;
+      const msgs = [
+        ...chatHist.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })),
+        { role: 'user', content: q },
+      ];
+      const reply = await callnuha(msgs, sys, 400);
+      setChatHist(p => [...p, { role: 'ai', text: reply }]);
+    } catch (e) {
+      setChatHist(p => [...p, { role: 'ai', text: `⚠️ ${e.message}` }]);
+    } finally { setChatLoad(false); }
+  };
+
+   const [ttsState, setTtsState] = useState({ id: null, loading: false });
+   const audioRef = useRef(null);
+
+  const toggleTTS = async (id, text) => {
+    // If this card is already playing → stop
+    if (ttsState.id === id) {
+      audioRef.current?.pause();
+      audioRef.current = null;
+      setTtsState({ id: null, loading: false });
+      return;
+    }
+
+    // Stop any previously playing audio
+    audioRef.current?.pause();
+    audioRef.current = null;
+    setTtsState({ id, loading: true });
+
+    try {
+      const audioUrl = await callTTS(text);
+      const audio    = new Audio(audioUrl);
+      audioRef.current = audio;
+
+      audio.onended  = () => { setTtsState({ id: null, loading: false }); URL.revokeObjectURL(audioUrl); };
+      audio.onerror  = () => { setTtsState({ id: null, loading: false }); setError('تعذّر تشغيل الصوت.'); };
+
+      audio.play();
+      setTtsState({ id, loading: false });
+    } catch (e) {
+      setTtsState({ id: null, loading: false });
+      setError(e.message);
+    }
+  };
+
+  // Stop audio when leaving the view
+  useEffect(() => () => { audioRef.current?.pause(); }, []);
+
+  return (
+    <div className="min-h-screen pt-20 bg-gray-50">
+      {error && <ErrorToast msg={error} onClose={() => setError('')} />}
+
+      {/* STEP 1 – Museum */}
+      {step === 'select' && (
+        <div className="max-w-2xl mx-auto px-4 py-12">
+          <div className="fade-up">
+            <div className="section-accent" />
+            <h2 className="font-cairo font-bold text-3xl text-gray-900 mb-2">اختر المتحف</h2>
+            <p className="font-tajawal text-gray-500 mb-8">حدد المتحف الذي تودّ زيارته اليوم</p>
+          </div>
+          <div className="fade-up delay-100 grid gap-4 mb-8">
+            {MUSEUMS.map(m => (
+              <div key={m.id} onClick={() => setMuseum(m.id)}
+                className={`p-5 rounded-2xl border-2 cursor-pointer transition-all duration-200 flex items-center justify-between ${museum === m.id ? 'border-green-DEFAULT bg-green-muted shadow-md' : 'border-gray-100 bg-white hover:border-gray-300'}`}>
+                <div>
+                  <p className="font-cairo font-semibold text-gray-900">{m.name}</p>
+                  <p className="font-tajawal text-sm text-gray-400">{m.city}</p>
+                </div>
+                {museum === m.id && <div className="w-6 h-6 rounded-full bg-green-DEFAULT flex items-center justify-center"><Icon name="check" size={12} className="text-white" /></div>}
+              </div>
+            ))}
+          </div>
+          <button onClick={() => museum && setStep('interests')} disabled={!museum}
+            className={`btn-primary w-full py-4 rounded-2xl text-white font-cairo font-semibold text-lg ${!museum ? 'opacity-40 cursor-not-allowed' : ''}`}>
+            التالي: اهتماماتي ←
+          </button>
+        </div>
+      )}
+
+      {/* STEP 2 – Interests */}
+      {step === 'interests' && (
+        <div className="max-w-2xl mx-auto px-4 py-12">
+          <div className="fade-up">
+            <div className="section-accent" />
+            <h2 className="font-cairo font-bold text-3xl text-gray-900 mb-2">ما الذي يثير شغفك؟</h2>
+            <p className="font-tajawal text-gray-500 mb-8">اختر اهتماماتك وسيصمم لك الذكاء الاصطناعي مساراً حصرياً</p>
+          </div>
+          <div className="fade-up delay-100 flex flex-wrap gap-3 mb-6">
+            {INTERESTS.map(tag => (
+              <span key={tag} onClick={() => toggleTag(tag)}
+                className={`tag-chip font-tajawal text-sm px-4 py-2 rounded-full border-2 ${selTags.includes(tag) ? 'active' : 'bg-white border-gray-200 text-gray-600'}`}>
+                {tag}
+              </span>
+            ))}
+          </div>
+          <div className="fade-up delay-200 mb-8">
+            <label className="block font-cairo text-sm font-semibold text-gray-700 mb-2">أو أخبرنا بكلماتك</label>
+            <textarea value={custom} onChange={e => setCustom(e.target.value)}
+              placeholder="مثال: أنا مهتم بالعلاقات التجارية بين العرب والحضارات القديمة..."
+              className="w-full p-4 rounded-2xl border-2 border-gray-200 font-tajawal text-sm focus:border-green-DEFAULT focus:outline-none resize-none h-24 transition-colors" />
+          </div>
+          <button onClick={generatePath}
+            className="btn-primary w-full py-4 rounded-2xl text-white font-cairo font-semibold text-lg flex items-center justify-center gap-3">
+            <Icon name="sparkles" size={20} />توليد المسار الذكي
+          </button>
+        </div>
+      )}
+
+      {/* STEP 3 – Loading */}
+      {step === 'loading' && (
+        <div className="max-w-2xl mx-auto px-4 py-24 text-center fade-in">
+          <div className="w-20 h-20 rounded-full bg-green-muted flex items-center justify-center mx-auto mb-8 relative">
+            <Icon name="sparkles" size={32} className="text-green-DEFAULT" />
+            <div className="absolute inset-0 rounded-full border-4 border-green-DEFAULT/20 border-t-green-DEFAULT spin-icon" />
+          </div>
+          <h3 className="font-cairo font-bold text-2xl text-gray-900 mb-3">راوي يُولِّد مسارك…</h3>
+          <p className="font-tajawal text-gray-500 mb-6">الذكاء الاصطناعي يختار أفضل القطع ويصنع قصصاً حصرية لك</p>
+          <LoadingDots />
+          <div className="mt-12 grid gap-3">
+            {[1, 2, 3].map(i => <div key={i} className="shimmer h-20 rounded-2xl" style={{ opacity: 1 - i * 0.2 }} />)}
+          </div>
+        </div>
+      )}
+
+      {/* STEP 4 – Artifact cards */}
+      {step === 'narrative' && (
+        <div className="max-w-3xl mx-auto px-4 py-10">
+          <div className="fade-up mb-6">
+            <div className="section-accent" />
+            <h2 className="font-cairo font-bold text-3xl text-gray-900">مسارك الذكي</h2>
+            <p className="font-tajawal text-gray-500 mt-1">
+              {MUSEUMS.find(m => m.id === museum)?.name} · {artifacts.length} قطع اختارها لك الذكاء الاصطناعي
+            </p>
+          </div>
+
+          <SaduDivider />
+          <div className="mt-8 grid gap-6">
+            {artifacts.map((a, i) => (
+              <ArtifactCard
+                key={a.id} artifact={a} idx={i}
+                onChat={() => { setChatOpen(a.id); setChatHist([]); }}
+                onTTS={() => toggleTTS(a.id, a.narrative)}
+                ttsLoading={ttsState.id === a.id && ttsState.loading}
+                ttsPlaying={ttsState.id === a.id && !ttsState.loading}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Chat modal */}
+      {chatOpen !== null && (
+        <ChatModal
+          artifact={artifacts.find(a => a.id === chatOpen)}
+          history={chatHist} loading={chatLoad}
+          msg={chatMsg} setMsg={setChatMsg}
+          onSend={sendChat}
+          onClose={() => setChatOpen(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ── Artifact Card (visitor) ── */
+function ArtifactCard({ artifact, idx, onChat, onTTS, ttsLoading, ttsPlaying }) {
+  const [expanded, setExpanded] = useState(false);
+  const { displayed, done } = useTypingEffect(artifact.narrative, 14, expanded);
+
+  return (
+    <div className="artifact-card bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden fade-up" style={{ animationDelay: `${idx * 0.1}s` }}>
+      <div className="h-2 bg-gradient-to-r from-green-DEFAULT via-gold-DEFAULT to-clay-DEFAULT" />
+      <div className="p-6">
+        <div className="flex items-start gap-4 mb-4">
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="w-7 h-7 rounded-lg bg-green-muted text-green-DEFAULT font-cairo font-bold text-sm flex items-center justify-center">{idx + 1}</span>
+              <span className="font-tajawal text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded-full">{artifact.category}</span>
+            </div>
+            <h3 className="font-cairo font-bold text-xl text-gray-900">{artifact.name}</h3>
+            <p className="font-tajawal text-sm text-gray-500 mt-0.5">
+              <Icon name="map" size={12} className="inline ml-1" />{artifact.hall} · {artifact.era}
+            </p>
+          </div>
+        </div>
+
+        <p className="font-tajawal text-sm text-gray-600 leading-relaxed mb-4">{artifact.description}</p>
+
+        {/* Narrative with typing effect */}
+        {expanded && (
+          <div className="bg-green-muted rounded-2xl p-5 mb-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Icon name="sparkles" size={13} className="text-green-DEFAULT" />
+              <span className="font-cairo text-sm font-semibold text-green-DEFAULT">الرواية الذكية</span>
+            </div>
+            <p className={`font-tajawal text-sm text-gray-700 leading-loose ${!done ? 'typing-text' : ''}`} style={{ whiteSpace: 'pre-wrap' }}>{displayed}</p>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-3">
+          <button onClick={() => setExpanded(p => !p)}
+            className="flex items-center gap-2 text-sm font-cairo font-semibold text-green-DEFAULT bg-green-muted hover:bg-green-DEFAULT hover:text-white px-4 py-2 rounded-xl transition-all duration-200">
+            <Icon name="book" size={14} />{expanded ? 'إخفاء الرواية' : 'اقرأ القصة'}
+          </button>
+
+          {/* 🔊 TTS button — calls TTS API */}
+          <button
+            onClick={onTTS}
+            disabled={!artifact.narrative || ttsLoading}
+            title="استمع للرواية"
+            className={`flex items-center gap-2 text-sm font-cairo font-semibold px-4 py-2 rounded-xl transition-all duration-200 ${
+              ttsPlaying
+                ? 'bg-gold-DEFAULT text-white'
+                : ttsLoading
+                  ? 'bg-gold-muted text-gold-dark opacity-70 cursor-wait'
+                  : 'text-gold-dark bg-gold-muted hover:bg-gold-DEFAULT hover:text-white disabled:opacity-40'
+            }`}
+          >
+            {ttsLoading
+              ? <><Icon name="loader" size={14} /> جارٍ التحميل…</>
+              : ttsPlaying
+                ? <><Icon name="volOff" size={14} /> إيقاف</>
+                : <><Icon name="volume" size={14} /> استمع</>
+            }
+          </button>
+
+          <button onClick={onChat}
+            className="flex items-center gap-2 text-sm font-cairo font-semibold text-clay-DEFAULT bg-clay-muted hover:bg-clay-DEFAULT hover:text-white px-4 py-2 rounded-xl transition-all duration-200">
+            <Icon name="chat" size={14} />اسأل راوي
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Chat Modal ── */
+function ChatModal({ artifact, history, loading, msg, setMsg, onSend, onClose }) {
+  const bottomRef = useRef(null);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [history, loading]);
+  return (
+    <div className="fixed inset-0 z-50 modal-backdrop bg-black/40 flex items-end sm:items-center justify-center p-4">
+      <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl fade-up flex flex-col" style={{ maxHeight: '80vh' }}>
+        <div className="flex items-center justify-between p-5 border-b border-gray-100">
+          <div>
+            <p className="font-cairo font-bold text-gray-900">اسأل راوي</p>
+            <p className="font-tajawal text-xs text-gray-400">{artifact?.name}</p>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 rounded-xl hover:bg-gray-100 flex items-center justify-center">
+            <Icon name="close" size={16} className="text-gray-500" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-5 space-y-4" style={{ minHeight: 200 }}>
+          {!history.length && !loading && (
+            <div className="text-center py-8">
+              <div className="w-12 h-12 rounded-2xl bg-green-muted flex items-center justify-center mx-auto mb-3">
+                <Icon name="chat" size={20} className="text-green-DEFAULT" />
+              </div>
+              <p className="font-tajawal text-sm text-gray-400">ابدأ بسؤال عن هذه القطعة الأثرية</p>
+            </div>
+          )}
+          {history.map((m, i) => (
+            <div key={i} className={`flex ${m.role === 'user' ? 'justify-start' : 'justify-end'}`}>
+              <div className={`max-w-xs px-4 py-3 rounded-2xl font-tajawal text-sm leading-relaxed ${m.role === 'user' ? 'bg-green-DEFAULT text-white rounded-tr-sm' : 'bg-gray-100 text-gray-800 rounded-tl-sm'}`}>{m.text}</div>
+            </div>
+          ))}
+          {loading && <div className="flex justify-end"><div className="bg-gray-100 px-4 py-3 rounded-2xl rounded-tl-sm"><LoadingDots /></div></div>}
+          <div ref={bottomRef} />
+        </div>
+        <div className="p-4 border-t border-gray-100 flex gap-3">
+          <input type="text" value={msg} onChange={e => setMsg(e.target.value)} onKeyDown={e => e.key === 'Enter' && onSend()}
+            placeholder="اكتب سؤالك هنا..."
+            className="flex-1 bg-gray-50 border-2 border-gray-100 focus:border-green-DEFAULT rounded-xl px-4 py-3 font-tajawal text-sm focus:outline-none transition-colors" />
+          <button onClick={onSend} disabled={!msg.trim() || loading}
+            className="btn-primary w-12 h-12 rounded-xl flex items-center justify-center text-white disabled:opacity-40">
+            {loading ? <Icon name="loader" size={16} /> : <Icon name="send" size={16} />}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════
+   OWNER DASHBOARD
+══════════════════════════════════════ */
+function OwnerDashboard() {
+  const [artifacts, setArtifacts]       = useState(INITIAL_ARTIFACTS);
+  const [panelOpen, setPanelOpen]       = useState(false);
+  const [editItem, setEditItem]         = useState(null);
+  const [form, setForm]                 = useState({ name: '', era: '', hall: '', category: '', description: '' });
+  const [generatingId, setGeneratingId] = useState(null);
+  const [narrativeMap, setNarrativeMap] = useState({});
+  const [error, setError]               = useState('');
+
+  const openAdd  = () => { setEditItem(null); setForm({ name: '', era: '', hall: '', category: '', description: '' }); setPanelOpen(true); };
+  const openEdit = a  => { setEditItem(a.id); setForm({ name: a.name, era: a.era, hall: a.hall, category: a.category, description: a.description }); setPanelOpen(true); };
+  const save = () => {
+    if (!form.name.trim()) return;
+    editItem
+      ? setArtifacts(p => p.map(a => a.id === editItem ? { ...a, ...form } : a))
+      : setArtifacts(p => [...p, { id: Date.now(), ...form }]);
+    setPanelOpen(false);
+  };
+  const del = id => setArtifacts(p => p.filter(a => a.id !== id));
+
+  /* ── AI Story Generator ── */
+  const generateStory = async (artifact) => {
+    setGeneratingId(artifact.id); setError('');
+    try {
+      const prompt =
+`أنت راوي، كاتب تاريخي إبداعي متخصص في المتاحف السعودية.
+القطعة الأثرية:
+- الاسم: ${artifact.name}
+- الحقبة: ${artifact.era}
+- القاعة: ${artifact.hall}
+- التصنيف: ${artifact.category}
+- الوصف: ${artifact.description}
+اكتب رواية إبداعية جذابة (فقرتان إلى ثلاث) بأسلوب أدبي راقٍ. ابدأ بجملة تشويقية، وأنهِ بربط القطعة بالحاضر. لا تكتب عنواناً.`;
+
+      const text = await callnuha([{ role: 'user', content: prompt }], '', 700);
+      setNarrativeMap(p => ({ ...p, [artifact.id]: text.trim() }));
+    } catch (e) {
+      setError(e.message);
+    } finally { setGeneratingId(null); }
+  };
+
+  return (
+    <div className="min-h-screen pt-20 bg-gray-50 relative">
+      {error && <ErrorToast msg={error} onClose={() => setError('')} />}
+      <div className="max-w-5xl mx-auto px-4 py-10">
+        <div className="fade-up flex items-center justify-between mb-8">
+          <div>
+            <div className="section-accent" />
+            <h2 className="font-cairo font-bold text-3xl text-gray-900">لوحة القيّم</h2>
+            <p className="font-tajawal text-gray-500 mt-1">{artifacts.length} قطعة أثرية في المجموعة</p>
+          </div>
+          <button onClick={openAdd} className="btn-primary flex items-center gap-2 text-white font-cairo font-semibold text-sm px-5 py-3 rounded-2xl">
+            <Icon name="plus" size={16} />إضافة قطعة
+          </button>
+        </div>
+        <SaduDivider />
+        <div className="mt-8 grid sm:grid-cols-2 gap-6">
+          {artifacts.map((a, i) => (
+            <OwnerCard key={a.id} artifact={a} idx={i}
+              onEdit={() => openEdit(a)} onDelete={() => del(a.id)}
+              onGenerate={() => generateStory(a)}
+              generating={generatingId === a.id}
+              narrative={narrativeMap[a.id] || ''}
+              onNarrativeChange={v => setNarrativeMap(p => ({ ...p, [a.id]: v }))}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Slide-in form */}
+      <div className="fixed inset-0 z-50 pointer-events-none">
+        {/* Overlay */}
+        {panelOpen && (
+          <>
+          <div
+            className="absolute inset-0 bg-black/30 modal-backdrop pointer-events-auto"
+            onClick={() => setPanelOpen(false)}
+          />
+        
+         {/* Panel */}
+         <div className={`slide-panel ${panelOpen ? 'open' : ''} pointer-events-auto absolute top-0 left-0 bottom-0 w-full max-w-md bg-white shadow-2xl flex flex-col`}>
+           <div className="flex items-center justify-between p-6 border-b border-gray-100">
+             <h3 className="font-cairo font-bold text-xl text-gray-900">
+               {editItem ? 'تعديل القطعة' : 'إضافة قطعة جديدة'}
+             </h3>
+             <button onClick={() => setPanelOpen(false)} className="w-8 h-8 rounded-xl hover:bg-gray-100 flex items-center justify-center">
+               <Icon name="close" size={16} className="text-gray-500" />
+             </button>
+           </div>
+
+           <div className="flex-1 overflow-y-auto p-6 space-y-5">
+             {[
+               { key:'name', label:'اسم القطعة', placeholder:'مثال: مسلة العُلا النبطية' },
+               { key:'era', label:'الحقبة الزمنية', placeholder:'مثال: القرن الأول الميلادي' },
+               { key:'hall', label:'القاعة / الموقع', placeholder:'مثال: قاعة الحضارات القديمة' },
+               { key:'category', label:'التصنيف', placeholder:'مثال: آثار نبطية' },
+             ].map(field => (
+               <div key={field.key}>
+                 <label className="block font-cairo text-sm font-semibold text-gray-700 mb-2">{field.label}</label>
+                 <input
+                   type="text"
+                   value={form[field.key]}
+                   onChange={e => setForm(p => ({ ...p, [field.key]: e.target.value }))}
+                   placeholder={field.placeholder}
+                   className="w-full border-2 border-gray-200 focus:border-green-DEFAULT rounded-xl px-4 py-3 font-tajawal text-sm focus:outline-none transition-colors"
+                 />
+               </div>
+             ))}
+ 
+             <div>
+               <label className="block font-cairo text-sm font-semibold text-gray-700 mb-2">الوصف</label>
+               <textarea
+                 value={form.description}
+                 onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
+                 placeholder="وصف مختصر للقطعة الأثرية..."
+                 className="w-full border-2 border-gray-200 focus:border-green-DEFAULT rounded-xl px-4 py-3 font-tajawal text-sm focus:outline-none resize-none h-28 transition-colors"
+               />
+             </div>
+           </div>
+ 
+           <div className="p-6 border-t border-gray-100">
+             <button
+               onClick={save}
+               disabled={!form.name.trim()}
+               className="btn-primary w-full py-4 rounded-2xl text-white font-cairo font-semibold text-lg disabled:opacity-40"
+             >
+               {editItem ? 'حفظ التعديلات' : 'إضافة القطعة'}
+             </button>
+           </div>
+         </div>
+         </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+/* ── Owner Artifact Card ── */
+function OwnerCard({ artifact, idx, onEdit, onDelete, onGenerate, generating, narrative, onNarrativeChange }) {
+  const { displayed, done } = useTypingEffect(narrative || '', 12, !!narrative && !generating);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { if (narrative) setEditing(false); }, [narrative]);
+
+  return (
+    <div className="artifact-card bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden fade-up" style={{ animationDelay: `${idx * 0.08}s` }}>
+      <div className="h-1.5 bg-gradient-to-r from-gold-DEFAULT to-clay-DEFAULT" />
+      <div className="p-5">
+        <div className="flex items-start justify-between mb-3">
+          <div className="flex-1">
+            <span className="font-tajawal text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded-full">{artifact.category}</span>
+            <h3 className="font-cairo font-bold text-lg text-gray-900 mt-1">{artifact.name}</h3>
+            <p className="font-tajawal text-xs text-gray-400">{artifact.hall} · {artifact.era}</p>
+          </div>
+          <div className="flex gap-2 mr-2">
+            <button onClick={onEdit}   className="w-8 h-8 rounded-xl bg-gold-muted hover:bg-gold-DEFAULT hover:text-white text-gold-dark flex items-center justify-center transition-all"><Icon name="edit" size={14} /></button>
+            <button onClick={onDelete} className="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-500 hover:text-white text-red-400 flex items-center justify-center transition-all"><Icon name="trash" size={14} /></button>
+          </div>
+        </div>
+        <p className="font-tajawal text-xs text-gray-500 leading-relaxed mb-4 line-clamp-2">{artifact.description}</p>
+
+        {narrative && (
+          <div className="bg-gold-muted rounded-xl p-4 mb-4">
+            <div className="flex items-center justify-between mb-2">
+              <p className="font-cairo text-xs font-semibold text-gold-dark flex items-center gap-1">
+                <Icon name="sparkles" size={12} />الرواية المُولَّدة
+              </p>
+              <button onClick={() => setEditing(e => !e)}
+                className="text-xs font-cairo text-gold-dark hover:text-gold-DEFAULT flex items-center gap-1 transition-colors">
+                <Icon name="edit" size={10} />{editing ? 'إخفاء' : 'تعديل'}
+              </button>
+            </div>
+            {editing
+              ? <textarea value={narrative} onChange={e => onNarrativeChange(e.target.value)} rows={6}
+                  className="w-full bg-white/70 rounded-lg p-3 font-tajawal text-xs text-gray-700 leading-relaxed border border-gold-DEFAULT/30 focus:outline-none resize-none" />
+              : <p className={`font-tajawal text-xs text-gray-700 leading-relaxed ${generating && !done ? 'typing-text' : ''}`} style={{ whiteSpace: 'pre-wrap' }}>
+                  {generating ? displayed : narrative}
+                </p>
+            }
+          </div>
+        )}
+
+        <button onClick={onGenerate} disabled={generating}
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-green-muted text-green-DEFAULT hover:bg-green-DEFAULT hover:text-white font-cairo font-semibold text-sm transition-all duration-200 disabled:opacity-50">
+          {generating
+            ? <><Icon name="loader" size={14} /> جارٍ التوليد…</>
+            : <><Icon name="sparkles" size={14} /> {narrative ? 'إعادة التوليد' : 'توليد رواية بالـ AI'}</>
+          }
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════
+   ROOT APP
+══════════════════════════════════════ */
+function App() {
+  const [view, setView] = useState('landing');
+  return (
+    <div>
+      <TopNav view={view} onBack={() => setView('landing')} />
+      {view === 'landing' && <LandingPage onSelect={setView} />}
+      {view === 'visitor' && <VisitorFlow />}
+      {view === 'owner'   && <OwnerDashboard />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
